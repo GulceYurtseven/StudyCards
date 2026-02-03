@@ -1,0 +1,70 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Visual Studio Code related
+.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android related
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/gradlew
+/android/gradlew.bat
+/android/local.properties
+/android/.gradle
+/android/captures/
+/android/gradle/
+/android/key.properties
+
+# --- FIREBASE & GÜVENLİK (ÇOK ÖNEMLİ) ---
+# Bu dosyalar API anahtarlarınızı içerir, GitHub'a atılmamalıdır.
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+firebase_options.dart
+# Not: firebase_options.dart dosyasını bazen ekip çalışması için yüklemek gerekebilir
+# ama open source yapacaksanız gizlemek daha iyidir.
+
+# --- WINDOWS ÖZEL ---
+windows/flutter/ephemeral/
+windows/runner/resources/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.x64.user
+*.x86.user
+.vs/
+lib/firebase_config.dart
