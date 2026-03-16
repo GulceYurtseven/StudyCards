@@ -49,14 +49,14 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   void _loadFavorites() async {
-    var ids = await _dbService.getFavoriteIds();
+    var ids = await _dbService.getFavoriteIds(widget.groupCode); // groupCode eklendi
     setState(() {
       _favoriteIds = ids;
     });
   }
 
   void _toggleFav(String cardId, String q, String a) async {
-    await _dbService.toggleFavorite(cardId, q, a, widget.lessonName);
+    await _dbService.toggleFavorite(widget.groupCode, cardId, q, a, widget.lessonName); // groupCode eklendi
     _loadFavorites();
   }
 
@@ -194,10 +194,9 @@ class _StudyScreenState extends State<StudyScreen> {
         elevation: 0,
         iconTheme: IconThemeData(color: widget.themeColor),
 
-        // --- ADMİN PANELİ (GİZLİ) ---
-        // Aktif etmek için /* ve */ işaretlerini kaldırın.
+        // --- ADMİN PANELİ
 /*
-         actions: [
+        actions: [
           IconButton(
             icon: Icon(Icons.playlist_add_check_circle, size: 30),
             tooltip: "Hazır Paket Yükle",
@@ -213,21 +212,37 @@ class _StudyScreenState extends State<StudyScreen> {
                       children: [
                         Padding(
                           padding: const EdgeInsets.all(16.0),
-                          child: Text("📚 Hazır İçerik Paketi Seç", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          child: Text("📚 Hangi Paketi Yükleyeceksin?", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         ),
                         Divider(),
-
                         ListTile(
-                          leading: Icon(Icons.star, color: Colors.purple),
-                          title: Text("Özel Dersim (${DataSeeder.benimOzelDersim.length} Kart)"),
+                          leading: Icon(Icons.wordpress, color: Colors.blue),
+                          title: Text("Genel Kelimeler Paketi"),
                           onTap: () async {
+                            final messenger = ScaffoldMessenger.of(context);
                             Navigator.pop(context);
-                            await _dbService.bulkAddCards(
-                                widget.groupCode,
-                                widget.lessonId,
-                                DataSeeder.benimOzelDersim
-                            );
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Özel kartlar yüklendi! 🚀")));
+                            await _dbService.bulkAddCards(widget.groupCode, widget.lessonId, DataSeeder.kelimelerPaketi);
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Kelimeler yüklendi! 🚀")));
+                          },
+                        ),
+                        ListTile(
+                          leading: Icon(Icons.link, color: Colors.orange),
+                          title: Text("Bağlaçlar Paketi"),
+                          onTap: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            Navigator.pop(context);
+                            await _dbService.bulkAddCards(widget.groupCode, widget.lessonId, DataSeeder.baglaclarPaketi);
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Bağlaçlar yüklendi! 🚀")));
+                          },
+                        ),
+                        ListTile(
+                          leading: Icon(Icons.arrow_circle_right, color: Colors.green),
+                          title: Text("Preposition Paketi"),
+                          onTap: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            Navigator.pop(context);
+                            await _dbService.bulkAddCards(widget.groupCode, widget.lessonId, DataSeeder.prepositionPaketi);
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Preposition kelimeleri yüklendi! 🚀")));
                           },
                         ),
                       ],

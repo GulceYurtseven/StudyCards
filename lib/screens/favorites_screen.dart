@@ -1,16 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flip_card/flip_card.dart';
 import '../services/database_service.dart';
-import '../utils/theme_helper.dart';
+import '../utils/cute_route.dart';
+import 'matching_game_screen.dart';
 
 class FavoritesScreen extends StatefulWidget {
   @override
   _FavoritesScreenState createState() => _FavoritesScreenState();
+  final String groupCode;
+
+  FavoritesScreen({required this.groupCode});
 }
 
 class _FavoritesScreenState extends State<FavoritesScreen> {
   final DatabaseService _dbService = DatabaseService();
-  List<Map<String, String>> _favCards = [];
+  List<Map<String, String>> _allFavCards = [];
+  List<Map<String, String>> _filteredCards = [];
+
+  bool _isSearching = false;
+  TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -19,7 +27,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   }
 
   void _loadData() async {
-    List<String> rawData = await _dbService.getFavoriteCards();
+    List<String> rawData = await _dbService.getFavoriteCards(widget.groupCode);
     List<Map<String, String>> parsedList = [];
 
     for (var item in rawData) {
@@ -34,14 +42,31 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       }
     }
     setState(() {
-      _favCards = parsedList;
+      _allFavCards = parsedList;
+      _filteredCards = parsedList;
     });
   }
 
-  // Favoriden çıkarma işlemi
   void _removeFromFav(String id, String q, String a, String l) async {
-    await _dbService.toggleFavorite(id, q, a, l);
-    _loadData(); // Listeyi yenile
+    await _dbService.toggleFavorite(widget.groupCode, id, q, a, l);
+    _loadData();
+  }
+
+  void _filterCards(String query) {
+    if (query.isEmpty) {
+      setState(() {
+        _filteredCards = _allFavCards;
+      });
+      return;
+    }
+
+    String lowerQuery = query.toLowerCase();
+    setState(() {
+      _filteredCards = _allFavCards.where((card) {
+        return card['question']!.toLowerCase().contains(lowerQuery) ||
+            card['answer']!.toLowerCase().contains(lowerQuery);
+      }).toList();
+    });
   }
 
   @override
@@ -49,26 +74,71 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text("❤️ Favorilerim", style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+        title: _isSearching
+            ? TextField(
+          controller: _searchController,
+          autofocus: true,
+          onChanged: _filterCards,
+          style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color, fontSize: 18),
+          decoration: InputDecoration(
+            hintText: "Favorilerde ara...",
+            border: InputBorder.none,
+            hintStyle: TextStyle(color: Colors.grey),
+          ),
+        )
+            : Text("❤️ Favorilerim", style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
         backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
         elevation: 0,
-        iconTheme: IconThemeData(
-            color: Theme.of(context).appBarTheme.foregroundColor
-        ),
+        iconTheme: IconThemeData(color: Theme.of(context).appBarTheme.foregroundColor),
+        actions: [
+          IconButton(
+            icon: Icon(_isSearching ? Icons.close : Icons.search, color: Colors.grey),
+            onPressed: () {
+              setState(() {
+                _isSearching = !_isSearching;
+                if (!_isSearching) {
+                  _searchController.clear();
+                  _filterCards('');
+                }
+              });
+            },
+          ),
+
+          if (!_isSearching)
+            IconButton(
+              icon: Icon(Icons.extension, color: Colors.orange),
+              tooltip: "Eşleştirme Oyunu",
+              onPressed: () {
+                if (_allFavCards.length < 2) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Oyun için en az 2 favori kart eklemelisin!")));
+                  return;
+                }
+                // --- İŞTE SİHRİN GERÇEKLEŞTİĞİ YER ---
+                // Normal oyun ekranını açıyoruz ama içine Favorileri gönderiyoruz!
+                Navigator.push(context, CuteRoute(
+                    page: MatchingGameScreen(
+                      lessonName: "Favoriler", // Başlık
+                      themeColor: Colors.redAccent, // Oyunun Rengi
+                      preloadedCards: _allFavCards, // İçine listeyi bas!
+                    )
+                ));
+              },
+            ),
+        ],
       ),
-      body: _favCards.isEmpty
+      body: _filteredCards.isEmpty
           ? Center(
           child: Text(
-            "Henüz favori kartın yok.\nDers çalışırken beğendiğin soruları ekle!",
+            _isSearching ? "Sonuç bulunamadı." : "Henüz favori kartın yok.\nDers çalışırken beğendiğin soruları ekle!",
             textAlign: TextAlign.center,
             style: TextStyle(color: Theme.of(context).textTheme.bodyLarge?.color),
           )
       )
           : ListView.builder(
         padding: EdgeInsets.all(16),
-        itemCount: _favCards.length,
+        itemCount: _filteredCards.length,
         itemBuilder: (context, index) {
-          var card = _favCards[index];
+          var card = _filteredCards[index];
           return Padding(
             padding: const EdgeInsets.only(bottom: 16.0),
             child: SizedBox(
@@ -106,14 +176,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   }) {
 
     List<Widget> contentWidgets = [];
-
-    // Metni satırlara böl
     List<String> lines = text.split('\n');
 
     for (String line in lines) {
       if (line.trim().isEmpty) continue;
 
-      // ":" karakterine göre başlık ve içeriği ayır
       List<String> parts = line.split(':');
       String header = "";
       String body = line;
@@ -123,7 +190,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         body = parts.sublist(1).join(':').trim();
       }
 
-      // Ön yüz (Soru) ise büyük tek parça, Arka yüz ise kutucuklu
       if (isFront && header.isEmpty) {
         contentWidgets.add(
             Text(
@@ -133,14 +199,13 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
             )
         );
       } else {
-        // Kutucuklu Yapı
         contentWidgets.add(
             Container(
               width: double.infinity,
               margin: EdgeInsets.only(bottom: 8),
               padding: EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.5), // Hafif saydam
+                color: Colors.white.withOpacity(0.5),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: header.isNotEmpty
@@ -167,11 +232,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       ),
       child: Stack(
         children: [
-          // ORTA KISIM (Kaydırılabilir İçerik)
           Center(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 50, 20, 20), // Üstten boşluk (Etiket için)
-              child: SingleChildScrollView( // <-- TAŞMA SORUNUNU ÇÖZEN KAHRAMAN
+              padding: EdgeInsets.fromLTRB(20, 50, 20, 20),
+              child: SingleChildScrollView(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: contentWidgets,
@@ -179,8 +243,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               ),
             ),
           ),
-
-          // Etiket (Ders Adı / Cevap)
           Positioned(
             top: 15, left: 15,
             child: Container(
@@ -189,8 +251,6 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               child: Text(badge, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black87)),
             ),
           ),
-
-          // Silme Butonu (Sadece ön yüzde)
           if (isFront)
             Positioned(
               top: 10, right: 10,

@@ -86,15 +86,6 @@ class _HomeScreenState extends State<HomeScreen> {
             inactiveThumbColor: Colors.orange, // Güneşi temsilen
             inactiveTrackColor: Colors.orange.shade200,
           ),
-
-          // FAVORİLER BUTONU ❤
-          IconButton(
-              icon: Icon(Icons.favorite, color: Colors.redAccent, size: 30),
-              onPressed: () {
-                Navigator.push(context, CuteRoute(page: FavoritesScreen()));
-              }
-          ),
-
           // (GERİ GELEN) SINIF EKLE BUTONU
           IconButton(
             icon: Icon(Icons.add_circle, color: Colors.deepPurple, size: 30),

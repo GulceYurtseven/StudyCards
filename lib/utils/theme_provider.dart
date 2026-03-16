@@ -26,7 +26,7 @@ class MyThemes {
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.white,
       foregroundColor: Colors.black87, // Yazı ve ikon rengi
-      elevation: 0,
+      elevation: 0
     ),
   );
 

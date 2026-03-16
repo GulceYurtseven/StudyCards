@@ -23,7 +23,7 @@ class DatabaseService {
     return code;
   }
 
-  // Sınıfa Üye Ol (Sadece Cihaz Hafızasına Kaydet)
+  // Sınıfa Üye Ol
   Future<bool> joinGroupLocally(String groupCode) async {
     // Önce sınıf var mı diye Firebase'den kontrol et
     var groupDoc = await _db.collection('groups').doc(groupCode).get();
@@ -110,9 +110,10 @@ class DatabaseService {
     });
   }
   // FAVORİ İŞLEMLERİ
-  Future<bool> toggleFavorite(String cardId, String question, String answer, String lessonName) async {
+  Future<bool> toggleFavorite(String groupCode, String cardId, String question, String answer, String lessonName) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    List<String> favorites = prefs.getStringList('favorites_data') ?? [];
+    String key = 'favorites_data_$groupCode'; // <-- Sınıf kodunu anahtara ekledik
+    List<String> favorites = prefs.getStringList(key) ?? [];
 
     int index = -1;
     for (int i = 0; i < favorites.length; i++) {
@@ -124,30 +125,28 @@ class DatabaseService {
 
     bool isFav = false;
     if (index != -1) {
-      favorites.removeAt(index); // Varsa sil (Favoriden çıkar)
+      favorites.removeAt(index);
       isFav = false;
     } else {
-      // Yoksa ekle (JSON benzeri bir yapıda string olarak saklı
-      // Basit format: "ID|SORU|CEVAP|DERSADI"
       String data = "$cardId|$question|$answer|$lessonName";
       favorites.add(data);
       isFav = true;
     }
 
-    await prefs.setStringList('favorites_data', favorites);
+    await prefs.setStringList(key, favorites);
     return isFav;
   }
 
-  // Favori kartların listesini getir (Data listesi döner)
-  Future<List<String>> getFavoriteCards() async {
+  // Favori kartların listesini getir
+  Future<List<String>> getFavoriteCards(String groupCode) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    return prefs.getStringList('favorites_data') ?? [];
+    return prefs.getStringList('favorites_data_$groupCode') ?? [];
   }
 
-  // Sadece ID'leri getir (Kalp ikonunu boyamak için hızlı kontrol)
-  Future<List<String>> getFavoriteIds() async {
+  // Sadece ID'leri getir
+  Future<List<String>> getFavoriteIds(String groupCode) async {
     SharedPreferences prefs = await SharedPreferences.getInstance();
-    List<String> rawData = prefs.getStringList('favorites_data') ?? [];
+    List<String> rawData = prefs.getStringList('favorites_data_$groupCode') ?? [];
     return rawData.map((e) => e.split('|')[0]).toList();
   }
   
@@ -167,5 +166,49 @@ class DatabaseService {
     }
 
     await batch.commit(); // Hepsini tek seferde gönder
+  }
+  // --- HAP BİLGİ (NOT) İŞLEMLERİ ---
+  Future<void> addNote(String groupCode, String lessonId, String title, String rule, String tip, String example) async {
+    await _db.collection('groups').doc(groupCode).collection('lessons').doc(lessonId).collection('notes').add({
+      'title': title,
+      'rule': rule,
+      'tip': tip,
+      'example': example,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> updateNote(String groupCode, String lessonId, String noteId, String title, String rule, String tip, String example) async {
+    await _db.collection('groups').doc(groupCode).collection('lessons').doc(lessonId).collection('notes').doc(noteId).update({
+      'title': title,
+      'rule': rule,
+      'tip': tip,
+      'example': example,
+    });
+  }
+
+  Future<void> deleteNote(String groupCode, String lessonId, String noteId) async {
+    await _db.collection('groups').doc(groupCode).collection('lessons').doc(lessonId).collection('notes').doc(noteId).delete();
+  }
+
+  // TOPLU NOT EKLEME (DataSeeder'dan çekmek için)
+  Future<void> bulkAddNotes(String groupCode, String lessonId, List<Map<String, String>> notes) async {
+    var batch = _db.batch();
+    var collectionRef = _db.collection('groups').doc(groupCode).collection('lessons').doc(lessonId).collection('notes');
+
+    DateTime now = DateTime.now(); // O anki zamanı alıyoruz
+
+    for (int i = 0; i < notes.length; i++) {
+      var note = notes[i];
+      var docRef = collectionRef.doc();
+      batch.set(docRef, {
+        'title': note['title'] ?? '',
+        'rule': note['rule'] ?? '',
+        'tip': note['tip'] ?? '',
+        'example': note['example'] ?? '',
+        'createdAt': Timestamp.fromDate(now.add(Duration(milliseconds: i * 10))),
+      });
+    }
+    await batch.commit();
   }
 }
