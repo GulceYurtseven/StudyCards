@@ -3,9 +3,9 @@ import 'package:provider/provider.dart';
 import '../services/database_service.dart';
 import '../utils/theme_provider.dart';
 import 'class_detail_screen.dart';
-import '../utils/theme_helper.dart'; // Renkleri çektik
+import '../utils/theme_helper.dart';
 import '../utils/cute_route.dart';
-import 'favorites_screen.dart';   // Animasyonu çektik
+import 'favorites_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   @override
@@ -63,17 +63,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Provider'a erişim
     final themeProvider = Provider.of<ThemeProvider>(context);
 
     return Scaffold(
-      // Arka plan rengini "Theme"den al diyoruz (Otomatik değişecek)
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
 
       appBar: AppBar(
         title: Text("Sınıflarım", style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
-        // AppBar rengi de otomatize edildi
         actions: [
           // KARANLIK MOD
           Switch(
@@ -83,10 +80,9 @@ class _HomeScreenState extends State<HomeScreen> {
             },
             activeColor: Colors.deepPurple,
             activeTrackColor: Colors.deepPurple.shade200,
-            inactiveThumbColor: Colors.orange, // Güneşi temsilen
+            inactiveThumbColor: Colors.orange,
             inactiveTrackColor: Colors.orange.shade200,
           ),
-          // (GERİ GELEN) SINIF EKLE BUTONU
           IconButton(
             icon: Icon(Icons.add_circle, color: Colors.deepPurple, size: 30),
             tooltip: "Sınıfa Katıl",

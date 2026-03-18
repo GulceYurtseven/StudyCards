@@ -36,14 +36,14 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _loadFavorites() async {
-    var ids = await _dbService.getFavoriteIds(widget.groupCode); // groupCode eklendi
+    var ids = await _dbService.getFavoriteIds(widget.groupCode);
     setState(() {
       _favoriteIds = ids;
     });
   }
 
   void _toggleFav(String cardId, String q, String a) async {
-    await _dbService.toggleFavorite(widget.groupCode, cardId, q, a, widget.lessonName); // groupCode eklendi
+    await _dbService.toggleFavorite(widget.groupCode, cardId, q, a, widget.lessonName);
     _loadFavorites();
   }
 
@@ -54,7 +54,7 @@ class _SearchScreenState extends State<SearchScreen> {
         .collection('lessons')
         .doc(widget.lessonId)
         .collection('cards')
-        .orderBy('createdAt', descending: true) // En yeniler üstte olsun
+        .orderBy('createdAt', descending: true)
         .get();
 
     setState(() {

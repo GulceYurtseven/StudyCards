@@ -113,7 +113,7 @@ class ClassDetailScreen extends StatelessWidget {
             tooltip: "Sınıf Favorileri",
             onPressed: () {
               Navigator.push(context, CuteRoute(
-                  page: FavoritesScreen(groupCode: groupCode) // Sınıf kodunu gönderdik
+                  page: FavoritesScreen(groupCode: groupCode) // Sınıf kodu
               ));
             },
           ),

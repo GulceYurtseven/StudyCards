@@ -7,7 +7,7 @@ class MatchingGameScreen extends StatefulWidget {
   final String? lessonId;
   final String lessonName;
   final Color themeColor;
-  final List<Map<String, dynamic>>? preloadedCards; // FAVORİLER İÇİN EKLENDİ
+  final List<Map<String, dynamic>>? preloadedCards;
 
   MatchingGameScreen({
     this.groupCode,
@@ -38,7 +38,7 @@ class _MatchingItem {
 }
 
 class _MatchingGameScreenState extends State<MatchingGameScreen> {
-  List<Map<String, dynamic>> _allCards = []; // Tipini değiştirdik (Hem firestore hem favorilere uysun diye)
+  List<Map<String, dynamic>> _allCards = [];
   List<_MatchingItem> _gameItems = [];
   _MatchingItem? _firstSelectedItem;
   bool _isProcessing = false;
@@ -180,7 +180,7 @@ class _MatchingGameScreenState extends State<MatchingGameScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text("🧩 ${widget.lessonName} - Oyun"), // Başlık dinamik oldu
+        title: Text("🧩 ${widget.lessonName} - Oyun"),
         backgroundColor: widget.themeColor,
         elevation: 0,
       ),

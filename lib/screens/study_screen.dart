@@ -49,14 +49,14 @@ class _StudyScreenState extends State<StudyScreen> {
   }
 
   void _loadFavorites() async {
-    var ids = await _dbService.getFavoriteIds(widget.groupCode); // groupCode eklendi
+    var ids = await _dbService.getFavoriteIds(widget.groupCode);
     setState(() {
       _favoriteIds = ids;
     });
   }
 
   void _toggleFav(String cardId, String q, String a) async {
-    await _dbService.toggleFavorite(widget.groupCode, cardId, q, a, widget.lessonName); // groupCode eklendi
+    await _dbService.toggleFavorite(widget.groupCode, cardId, q, a, widget.lessonName);
     _loadFavorites();
   }
 
@@ -95,7 +95,7 @@ class _StudyScreenState extends State<StudyScreen> {
                     border: OutlineInputBorder(),
                     hintText: "Sorunu buraya yaz..."
                 ),
-                maxLines: 3, // Soru da uzun olabilir
+                maxLines: 3,
                 minLines: 1,
               ),
               SizedBox(height: 15),
@@ -106,7 +106,7 @@ class _StudyScreenState extends State<StudyScreen> {
                   border: OutlineInputBorder(),
                   hintText: "Örnek Format:\nAnlam: Elma\nÖrnek: I ate an apple.\nEş Anlam: Fruit",
                 ),
-                maxLines: 6, // CEVAP KISMI ARTIK GENİŞ
+                maxLines: 6,
                 minLines: 2,
                 keyboardType: TextInputType.multiline,
               ),
@@ -398,7 +398,7 @@ class _StudyScreenState extends State<StudyScreen> {
                 ),
               )
                   : Text(
-                line, // Eğer başlık yoksa düz yaz
+                line,
                 style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.w500),
                 textAlign: TextAlign.center,
               ),
@@ -406,7 +406,6 @@ class _StudyScreenState extends State<StudyScreen> {
         );
       }
     } else {
-      // Ön yüz (Soru) ise tek parça büyük yazı
       contentWidgets.add(
           Text(
             text,

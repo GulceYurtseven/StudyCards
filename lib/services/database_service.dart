@@ -151,7 +151,6 @@ class DatabaseService {
   }
   
   // TOPLU KART EKLEME (Batch Write)
-  // Bu işlem çok hızlıdır ve yüzlerce kartı aynı anda ekler
   Future<void> bulkAddCards(String groupCode, String lessonId, List<Map<String, String>> cards) async {
     var batch = _db.batch();
     var collectionRef = _db.collection('groups').doc(groupCode).collection('lessons').doc(lessonId).collection('cards');
