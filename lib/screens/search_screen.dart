@@ -9,7 +9,7 @@ class SearchScreen extends StatefulWidget {
   final String lessonName;
   final Color themeColor;
 
-  SearchScreen({
+  const SearchScreen({super.key, 
     required this.groupCode,
     required this.lessonId,
     required this.lessonName,
@@ -24,7 +24,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final DatabaseService _dbService = DatabaseService();
   List<DocumentSnapshot> _allCards = [];
   List<DocumentSnapshot> _filteredCards = [];
-  TextEditingController _searchController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   List<String> _favoriteIds = [];
 

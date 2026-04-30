@@ -9,7 +9,7 @@ class FavoritesScreen extends StatefulWidget {
   _FavoritesScreenState createState() => _FavoritesScreenState();
   final String groupCode;
 
-  FavoritesScreen({required this.groupCode});
+  const FavoritesScreen({super.key, required this.groupCode});
 }
 
 class _FavoritesScreenState extends State<FavoritesScreen> {
@@ -18,7 +18,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   List<Map<String, String>> _filteredCards = [];
 
   bool _isSearching = false;
-  TextEditingController _searchController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {

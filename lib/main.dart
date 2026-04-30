@@ -1,7 +1,9 @@
 import 'dart:ui';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+import 'package:study_card/screens/login_screen.dart';
 import 'package:window_manager/window_manager.dart';
 import 'dart:io'; // Platform kontrolü için gerekli (Windows mu Android mi?)
 import 'firebase_config.dart';
@@ -43,6 +45,8 @@ void main() async {
 }
 
 class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
@@ -54,7 +58,17 @@ class MyApp extends StatelessWidget {
       themeMode: themeProvider.themeMode,
       theme: MyThemes.lightTheme,
       darkTheme: MyThemes.darkTheme,
-      home: HomeScreen(),
+        home: StreamBuilder<User?>(
+            stream: FirebaseAuth.instance.authStateChanges(),
+            builder: (context, snapshot) {
+              // Eğer giriş yapmış bir kullanıcı varsa Sınıflarım ekranını göster
+              if (snapshot.hasData) {
+                return HomeScreen();
+              }
+              // Giriş yapmamışsa Giriş/Kayıt ekranını göster
+              return LoginScreen();
+            },
+        ),
     );
   }
 }

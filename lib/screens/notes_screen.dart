@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // EKLENDİ
 import '../services/database_service.dart';
 import '../utils/data_seeder.dart';
 
@@ -9,7 +10,7 @@ class NotesScreen extends StatefulWidget {
   final String lessonName;
   final Color themeColor;
 
-  NotesScreen({
+  const NotesScreen({super.key,
     required this.groupCode,
     required this.lessonId,
     required this.lessonName,
@@ -23,10 +24,35 @@ class NotesScreen extends StatefulWidget {
 class _NotesScreenState extends State<NotesScreen> {
   final DatabaseService _dbService = DatabaseService();
   bool _isSearching = false;
-  TextEditingController _searchController = TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = "";
 
-  // NOT EKLEME / DÜZENLEME DİYALOĞU
+  bool _isAdmin = false;
+  bool _canEdit = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkPermissions(); // Yetki Kontrolü
+  }
+
+  void _checkPermissions() async {
+    String? currentUserId = FirebaseAuth.instance.currentUser?.uid;
+    var groupDoc = await FirebaseFirestore.instance.collection('groups').doc(widget.groupCode).get();
+    var memberDoc = await FirebaseFirestore.instance.collection('groups').doc(widget.groupCode).collection('members').doc(currentUserId).get();
+
+    if (groupDoc.exists) {
+      bool allowStudentEdits = groupDoc.data()?['allowStudentEdits'] ?? false;
+      String role = memberDoc.exists ? (memberDoc.data()?['role'] ?? 'student') : 'student';
+      String ownerId = groupDoc.data()?['ownerId'] ?? '';
+
+      setState(() {
+        _isAdmin = (role == 'admin' || currentUserId == ownerId);
+        _canEdit = _isAdmin || allowStudentEdits;
+      });
+    }
+  }
+
   void _showNoteDialog(BuildContext context, {String? noteId, Map<String, dynamic>? currentData}) {
     TextEditingController titleCtrl = TextEditingController(text: currentData?['title']);
     TextEditingController ruleCtrl = TextEditingController(text: currentData?['rule']);
@@ -124,86 +150,41 @@ class _NotesScreenState extends State<NotesScreen> {
               });
             },
           ),
-          // --- ADMİN: TOPLU NOT YÜKLEME BUTONU ---
-          /*
-          IconButton(
-            icon: Icon(Icons.download),
-            tooltip: "Hazır Not Yükle",
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                builder: (context) => SafeArea(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListTile(
-                        leading: Icon(Icons.text_snippet, color: Colors.blue),
-                        title: Text("Genel Gramer Taktikleri Yükle"),
-                        onTap: () async {
-                          // 1. Context ölmeden önce messenger'ı güvenli bir değişkene alıyoruz
-                          final messenger = ScaffoldMessenger.of(context);
-
-                          // 2. Alt menüyü kapatıyoruz
-                          Navigator.pop(context);
-
-                          // 3. Yükleme işlemini yapıyoruz
-                          await _dbService.bulkAddNotes(widget.groupCode, widget.lessonId, DataSeeder.gramerNotlari);
-
-                          // 4. Kaydettiğimiz güvenli değişkenle mesajı gösteriyoruz
-                          messenger.showSnackBar(SnackBar(content: Text("Gramer Notları Yüklendi!")));
-                        },
-                      ),
-                      ListTile(
-                        leading: Icon(Icons.link, color: Colors.orange),
-                        title: Text("Bağlaçlar Notları Yükle"),
-                        onTap: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          Navigator.pop(context);
-                          await _dbService.bulkAddNotes(widget.groupCode, widget.lessonId, DataSeeder.baglacNotlari);
-                          messenger.showSnackBar(SnackBar(content: Text("Bağlaç Notları Yüklendi!")));
-                        },
-                      ),
-                      ListTile(
-                        leading: Icon(Icons.location_on, color: Colors.red),
-                        title: Text("Preposition Notları Yükle"),
-                        onTap: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          Navigator.pop(context);
-                          await _dbService.bulkAddNotes(widget.groupCode, widget.lessonId, DataSeeder.prepositionNotlari);
-                          messenger.showSnackBar(SnackBar(content: Text("Preposition Taktikleri Yüklendi!")));
-                        },
-                      ),
-                      ListTile(
-                        leading: Icon(Icons.lightbulb_outline, color: Colors.amber),
-                        title: Text("Soru Çözüm Taktikleri Yükle"),
-                        onTap: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          Navigator.pop(context);
-                          await _dbService.bulkAddNotes(widget.groupCode, widget.lessonId, DataSeeder.soruCozumNotlari);
-                          messenger.showSnackBar(SnackBar(content: Text("Soru Çözüm Taktikleri Yüklendi! 🚀")));
-                        },
-                      ),
-                    ],
+          // SADECE ADMİN GÖREBİLİR
+          if (_isAdmin)
+            IconButton(
+              icon: Icon(Icons.download),
+              tooltip: "Hazır Not Yükle",
+              onPressed: () {
+                showModalBottomSheet(
+                  context: context,
+                  builder: (context) => SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ListTile(leading: Icon(Icons.text_snippet, color: Colors.blue), title: Text("Genel Gramer Taktikleri Yükle"), onTap: () async { final messenger = ScaffoldMessenger.of(context); Navigator.pop(context); await _dbService.bulkAddNotes(widget.groupCode, widget.lessonId, DataSeeder.gramerNotlari); messenger.showSnackBar(SnackBar(content: Text("Gramer Notları Yüklendi!"))); }),
+                        ListTile(leading: Icon(Icons.link, color: Colors.orange), title: Text("Bağlaçlar Notları Yükle"), onTap: () async { final messenger = ScaffoldMessenger.of(context); Navigator.pop(context); await _dbService.bulkAddNotes(widget.groupCode, widget.lessonId, DataSeeder.baglacNotlari); messenger.showSnackBar(SnackBar(content: Text("Bağlaç Notları Yüklendi!"))); }),
+                        ListTile(leading: Icon(Icons.location_on, color: Colors.red), title: Text("Preposition Notları Yükle"), onTap: () async { final messenger = ScaffoldMessenger.of(context); Navigator.pop(context); await _dbService.bulkAddNotes(widget.groupCode, widget.lessonId, DataSeeder.prepositionNotlari); messenger.showSnackBar(SnackBar(content: Text("Preposition Taktikleri Yüklendi!"))); }),
+                        ListTile(leading: Icon(Icons.lightbulb_outline, color: Colors.amber), title: Text("Soru Çözüm Taktikleri Yükle"), onTap: () async { final messenger = ScaffoldMessenger.of(context); Navigator.pop(context); await _dbService.bulkAddNotes(widget.groupCode, widget.lessonId, DataSeeder.soruCozumNotlari); messenger.showSnackBar(SnackBar(content: Text("Soru Çözüm Taktikleri Yüklendi! 🚀"))); }),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
-          ),//--------------*/
+                );
+              },
+            ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
+
+      // SADECE YETKİSİ OLAN EKLER
+      floatingActionButton: _canEdit ? FloatingActionButton.extended(
         onPressed: () => _showNoteDialog(context),
         backgroundColor: widget.themeColor,
         icon: Icon(Icons.add, color: Colors.white),
         label: Text("Not Ekle", style: TextStyle(color: Colors.white)),
-      ),
+      ) : null,
+
       body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('groups').doc(widget.groupCode)
-            .collection('lessons').doc(widget.lessonId)
-            .collection('notes')
-            .orderBy('createdAt', descending: false)
-            .snapshots(),
+        stream: FirebaseFirestore.instance.collection('groups').doc(widget.groupCode).collection('lessons').doc(widget.lessonId).collection('notes').orderBy('createdAt', descending: false).snapshots(),
         builder: (context, snapshot) {
           if (!snapshot.hasData) return Center(child: CircularProgressIndicator(color: widget.themeColor));
 
@@ -211,8 +192,7 @@ class _NotesScreenState extends State<NotesScreen> {
           if (_searchQuery.isNotEmpty) {
             docs = docs.where((doc) {
               var d = doc.data() as Map<String, dynamic>;
-              return (d['title']?.toLowerCase().contains(_searchQuery) ?? false) ||
-                  (d['rule']?.toLowerCase().contains(_searchQuery) ?? false);
+              return (d['title']?.toLowerCase().contains(_searchQuery) ?? false) || (d['rule']?.toLowerCase().contains(_searchQuery) ?? false);
             }).toList();
           }
 
@@ -224,7 +204,8 @@ class _NotesScreenState extends State<NotesScreen> {
             itemBuilder: (context, index) {
               var data = docs[index].data() as Map<String, dynamic>;
               return GestureDetector(
-                onLongPress: () {
+                // SADECE YETKİSİ OLAN DÜZENLEYİP/SİLEBİLİR
+                onLongPress: _canEdit ? () {
                   showModalBottomSheet(
                     context: context,
                     builder: (context) => SafeArea(
@@ -237,7 +218,7 @@ class _NotesScreenState extends State<NotesScreen> {
                       ),
                     ),
                   );
-                },
+                } : null,
                 child: _buildNoteCard(data, context),
               );
             },
@@ -260,8 +241,7 @@ class _NotesScreenState extends State<NotesScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(16),
+            width: double.infinity, padding: EdgeInsets.all(16),
             decoration: BoxDecoration(color: widget.themeColor.withOpacity(0.15), borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
             child: Text(note['title'] ?? '', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: widget.themeColor)),
           ),
@@ -288,8 +268,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 SizedBox(height: 16),
                 if (note['example'] != null && note['example'].toString().isNotEmpty)
                   Container(
-                    width: double.infinity,
-                    padding: EdgeInsets.all(12),
+                    width: double.infinity, padding: EdgeInsets.all(12),
                     decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(10), border: Border(left: BorderSide(color: Colors.grey, width: 4))),
                     child: Text("📝 Örnek: ${note['example']}", style: TextStyle(fontSize: 15, fontStyle: FontStyle.italic, color: Colors.grey.shade700)),
                   ),

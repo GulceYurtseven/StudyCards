@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flip_card/flip_card.dart';
 import 'package:card_swiper/card_swiper.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart'; // EKLENDİ
 import '../services/database_service.dart';
 import '../utils/data_seeder.dart';
 
@@ -12,7 +13,7 @@ class StudyScreen extends StatefulWidget {
   final String lessonName;
   final Color themeColor;
 
-  StudyScreen({
+  const StudyScreen({super.key,
     required this.groupCode,
     required this.lessonId,
     required this.lessonName,
@@ -25,20 +26,22 @@ class StudyScreen extends StatefulWidget {
 
 class _StudyScreenState extends State<StudyScreen> {
   final DatabaseService _dbService = DatabaseService();
-
-  // KLAVYE KONTROLLERİ
   final SwiperController _swiperController = SwiperController();
   List<GlobalKey<FlipCardState>> _cardKeys = [];
   int _currentIndex = 0;
-  FocusNode _focusNode = FocusNode();
+  final FocusNode _focusNode = FocusNode();
 
   List<String> _favoriteIds = [];
   List<DocumentSnapshot> _cachedCards = [];
+
+  bool _isAdmin = false;
+  bool _canEdit = false;
 
   @override
   void initState() {
     super.initState();
     _loadFavorites();
+    _checkPermissions(); // Yetki kontrolü
   }
 
   @override
@@ -46,6 +49,23 @@ class _StudyScreenState extends State<StudyScreen> {
     _swiperController.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _checkPermissions() async {
+    String? currentUserId = FirebaseAuth.instance.currentUser?.uid;
+    var groupDoc = await FirebaseFirestore.instance.collection('groups').doc(widget.groupCode).get();
+    var memberDoc = await FirebaseFirestore.instance.collection('groups').doc(widget.groupCode).collection('members').doc(currentUserId).get();
+
+    if (groupDoc.exists) {
+      bool allowStudentEdits = groupDoc.data()?['allowStudentEdits'] ?? false;
+      String role = memberDoc.exists ? (memberDoc.data()?['role'] ?? 'student') : 'student';
+      String ownerId = groupDoc.data()?['ownerId'] ?? '';
+
+      setState(() {
+        _isAdmin = (role == 'admin' || currentUserId == ownerId);
+        _canEdit = _isAdmin || allowStudentEdits;
+      });
+    }
   }
 
   void _loadFavorites() async {
@@ -90,25 +110,14 @@ class _StudyScreenState extends State<StudyScreen> {
             children: [
               TextField(
                 controller: qCtrl,
-                decoration: InputDecoration(
-                    labelText: "Soru (Örn: Apple)",
-                    border: OutlineInputBorder(),
-                    hintText: "Sorunu buraya yaz..."
-                ),
-                maxLines: 3,
-                minLines: 1,
+                decoration: InputDecoration(labelText: "Soru (Örn: Apple)", border: OutlineInputBorder(), hintText: "Sorunu buraya yaz..."),
+                maxLines: 3, minLines: 1,
               ),
               SizedBox(height: 15),
               TextField(
                 controller: aCtrl,
-                decoration: InputDecoration(
-                  labelText: "Cevap / Detaylar",
-                  border: OutlineInputBorder(),
-                  hintText: "Örnek Format:\nAnlam: Elma\nÖrnek: I ate an apple.\nEş Anlam: Fruit",
-                ),
-                maxLines: 6,
-                minLines: 2,
-                keyboardType: TextInputType.multiline,
+                decoration: InputDecoration(labelText: "Cevap / Detaylar", border: OutlineInputBorder(), hintText: "Örnek Format:\nAnlam: Elma\nÖrnek: I ate an apple."),
+                maxLines: 6, minLines: 2, keyboardType: TextInputType.multiline,
               ),
             ],
           ),
@@ -120,7 +129,7 @@ class _StudyScreenState extends State<StudyScreen> {
             onPressed: () async {
               if (qCtrl.text.isNotEmpty && aCtrl.text.isNotEmpty) {
                 if (isEditing) {
-                  await _dbService.updateCard(widget.groupCode, widget.lessonId, cardId!, qCtrl.text.trim(), aCtrl.text.trim());
+                  await _dbService.updateCard(widget.groupCode, widget.lessonId, cardId, qCtrl.text.trim(), aCtrl.text.trim());
                 } else {
                   await _dbService.addCard(widget.groupCode, widget.lessonId, qCtrl.text.trim(), aCtrl.text.trim());
                 }
@@ -161,22 +170,8 @@ class _StudyScreenState extends State<StudyScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: Icon(Icons.edit, color: Colors.blue),
-              title: Text("Düzenle"),
-              onTap: () {
-                Navigator.pop(context);
-                _showCardDialog(context, cardId: cardId, currentQ: q, currentA: a);
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.delete, color: Colors.red),
-              title: Text("Sil"),
-              onTap: () {
-                Navigator.pop(context);
-                _confirmDelete(context, cardId);
-              },
-            ),
+            ListTile(leading: Icon(Icons.edit, color: Colors.blue), title: Text("Düzenle"), onTap: () { Navigator.pop(context); _showCardDialog(context, cardId: cardId, currentQ: q, currentA: a); }),
+            ListTile(leading: Icon(Icons.delete, color: Colors.red), title: Text("Sil"), onTap: () { Navigator.pop(context); _confirmDelete(context, cardId); }),
           ],
         ),
       ),
@@ -187,93 +182,55 @@ class _StudyScreenState extends State<StudyScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-
       appBar: AppBar(
         title: Text("🎯 ${widget.lessonName}", style: TextStyle(color: Theme.of(context).appBarTheme.foregroundColor)),
         backgroundColor: Colors.transparent,
         elevation: 0,
         iconTheme: IconThemeData(color: widget.themeColor),
-
-        // --- ADMİN PANELİ
-/*
         actions: [
-          IconButton(
-            icon: Icon(Icons.playlist_add_check_circle, size: 30),
-            tooltip: "Hazır Paket Yükle",
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                backgroundColor: Theme.of(context).cardColor,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-                builder: (context) {
-                  return SafeArea(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Text("📚 Hangi Paketi Yükleyeceksin?", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        ),
-                        Divider(),
-                        ListTile(
-                          leading: Icon(Icons.wordpress, color: Colors.blue),
-                          title: Text("Genel Kelimeler Paketi"),
-                          onTap: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            Navigator.pop(context);
-                            await _dbService.bulkAddCards(widget.groupCode, widget.lessonId, DataSeeder.kelimelerPaketi);
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Kelimeler yüklendi! 🚀")));
-                          },
-                        ),
-                        ListTile(
-                          leading: Icon(Icons.link, color: Colors.orange),
-                          title: Text("Bağlaçlar Paketi"),
-                          onTap: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            Navigator.pop(context);
-                            await _dbService.bulkAddCards(widget.groupCode, widget.lessonId, DataSeeder.baglaclarPaketi);
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Bağlaçlar yüklendi! 🚀")));
-                          },
-                        ),
-                        ListTile(
-                          leading: Icon(Icons.arrow_circle_right, color: Colors.green),
-                          title: Text("Preposition Paketi"),
-                          onTap: () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            Navigator.pop(context);
-                            await _dbService.bulkAddCards(widget.groupCode, widget.lessonId, DataSeeder.prepositionPaketi);
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Preposition kelimeleri yüklendi! 🚀")));
-                          },
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
-          )
-        ], //-------------*/
+          if (_isAdmin) // SADECE ADMİN GÖREBİLİR
+            IconButton(
+              icon: Icon(Icons.playlist_add_check_circle, size: 30),
+              tooltip: "Hazır Paket Yükle",
+              onPressed: () {
+                showModalBottomSheet(
+                  context: context,
+                  backgroundColor: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                  builder: (context) {
+                    return SafeArea(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(padding: const EdgeInsets.all(16.0), child: Text("📚 Hangi Paketi Yükleyeceksin?", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+                          Divider(),
+                          ListTile(leading: Icon(Icons.wordpress, color: Colors.blue), title: Text("Genel Kelimeler Paketi"), onTap: () async { final messenger = ScaffoldMessenger.of(context); Navigator.pop(context); await _dbService.bulkAddCards(widget.groupCode, widget.lessonId, DataSeeder.kelimelerPaketi); messenger.showSnackBar(SnackBar(content: Text("Kelimeler yüklendi! 🚀"))); }),
+                          ListTile(leading: Icon(Icons.link, color: Colors.orange), title: Text("Bağlaçlar Paketi"), onTap: () async { final messenger = ScaffoldMessenger.of(context); Navigator.pop(context); await _dbService.bulkAddCards(widget.groupCode, widget.lessonId, DataSeeder.baglaclarPaketi); messenger.showSnackBar(SnackBar(content: Text("Bağlaçlar yüklendi! 🚀"))); }),
+                          ListTile(leading: Icon(Icons.arrow_circle_right, color: Colors.green), title: Text("Preposition Paketi"), onTap: () async { final messenger = ScaffoldMessenger.of(context); Navigator.pop(context); await _dbService.bulkAddCards(widget.groupCode, widget.lessonId, DataSeeder.prepositionPaketi); messenger.showSnackBar(SnackBar(content: Text("Preposition yüklendi! 🚀"))); }),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            )
+        ],
       ),
 
-      floatingActionButton: FloatingActionButton.extended(
+      // SADECE YETKİSİ OLANLAR GÖREBİLİR
+      floatingActionButton: _canEdit ? FloatingActionButton.extended(
         onPressed: () => _showCardDialog(context),
         backgroundColor: widget.themeColor,
         icon: Icon(Icons.add_circle, color: Colors.white),
         label: Text("Soru Ekle", style: TextStyle(color: Colors.white)),
-      ),
+      ) : null,
 
       body: RawKeyboardListener(
         focusNode: _focusNode,
         autofocus: true,
         onKey: _handleKeyEvent,
         child: StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('groups')
-              .doc(widget.groupCode)
-              .collection('lessons')
-              .doc(widget.lessonId)
-              .collection('cards')
-              .snapshots(),
+          stream: FirebaseFirestore.instance.collection('groups').doc(widget.groupCode).collection('lessons').doc(widget.lessonId).collection('cards').snapshots(),
           builder: (context, snapshot) {
             if (!snapshot.hasData) return Center(child: CircularProgressIndicator(color: widget.themeColor));
 
@@ -287,9 +244,7 @@ class _StudyScreenState extends State<StudyScreen> {
 
             return Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                ),
+                Padding(padding: const EdgeInsets.all(8.0)),
                 Expanded(
                   child: Swiper(
                     controller: _swiperController,
@@ -297,11 +252,7 @@ class _StudyScreenState extends State<StudyScreen> {
                     viewportFraction: 0.85,
                     scale: 0.9,
                     loop: false,
-                    onIndexChanged: (index) {
-                      setState(() {
-                        _currentIndex = index;
-                      });
-                    },
+                    onIndexChanged: (index) => setState(() => _currentIndex = index),
                     itemBuilder: (BuildContext context, int index) {
                       var doc = _cachedCards[index];
                       var data = doc.data() as Map<String, dynamic>;
@@ -309,29 +260,13 @@ class _StudyScreenState extends State<StudyScreen> {
                       bool isFav = _favoriteIds.contains(cardId);
 
                       return GestureDetector(
-                        onLongPress: () => _showOptions(context, cardId, data['question'], data['answer']),
+                        // SADECE YETKİSİ OLANLAR UZUN BASABİLİR
+                        onLongPress: _canEdit ? () => _showOptions(context, cardId, data['question'], data['answer']) : null,
                         child: FlipCard(
                           key: _cardKeys[index],
                           direction: FlipDirection.HORIZONTAL,
-                          // --- ÖN YÜZ (SORU) ---
-                          front: _buildCardSide(
-                              text: data['question'],
-                              color: widget.themeColor,
-                              label: "🤔 SORU",
-                              isFav: isFav,
-                              cardId: cardId,
-                              otherSideText: data['answer'],
-                              isBack: false
-                          ),
-                          back: _buildCardSide(
-                              text: data['answer'],
-                              color: widget.themeColor.withOpacity(0.6),
-                              label: "💡 CEVAP",
-                              isFav: isFav,
-                              cardId: cardId,
-                              otherSideText: data['question'],
-                              isBack: true
-                          ),
+                          front: _buildCardSide(text: data['question'], color: widget.themeColor, label: "🤔 SORU", isFav: isFav, cardId: cardId, otherSideText: data['answer'], isBack: false),
+                          back: _buildCardSide(text: data['answer'], color: widget.themeColor.withOpacity(0.6), label: "💡 CEVAP", isFav: isFav, cardId: cardId, otherSideText: data['question'], isBack: true),
                         ),
                       );
                     },
@@ -346,109 +281,50 @@ class _StudyScreenState extends State<StudyScreen> {
     );
   }
 
-  // KUTUCUKLU TASARIM
-  Widget _buildCardSide({
-    required String text,
-    required Color color,
-    required String label,
-    required bool isFav,
-    required String cardId,
-    required String otherSideText,
-    required bool isBack // Kartın arkası mı kontrolü
-  }) {
-
-    // Eğer arka yüzdeysek, metni satırlara böl
+  Widget _buildCardSide({required String text, required Color color, required String label, required bool isFav, required String cardId, required String otherSideText, required bool isBack}) {
     List<Widget> contentWidgets = [];
 
     if (isBack) {
-      // Metni 'Enter' (\n) karakterine göre bölüyoruz
       List<String> lines = text.split('\n');
-
       for (String line in lines) {
-        if (line.trim().isEmpty) continue; // Boş satırları atla
-
-        // ":" karakterine göre başlık ve içeriği ayır (Örn: "Anlam: Elma")
+        if (line.trim().isEmpty) continue;
         List<String> parts = line.split(':');
         String header = "";
         String body = line;
 
         if (parts.length > 1) {
-          header = parts[0].trim(); // "Anlam"
-          body = parts.sublist(1).join(':').trim(); // "Elma" (Geri kalanı birleştir)
+          header = parts[0].trim();
+          body = parts.sublist(1).join(':').trim();
         }
 
         contentWidgets.add(
             Container(
-              width: double.infinity, // Kutuyu tam genişlik yap
-              margin: EdgeInsets.only(bottom: 10), // Kutular arası boşluk
-              padding: EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.25), // Hafif saydam beyaz
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: Colors.white.withOpacity(0.4), width: 1)
-              ),
+              width: double.infinity, margin: EdgeInsets.only(bottom: 10), padding: EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.white.withOpacity(0.25), borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.white.withOpacity(0.4), width: 1)),
               child: header.isNotEmpty
-                  ? RichText(
-                text: TextSpan(
-                    style: TextStyle(color: Colors.white, fontSize: 18),
-                    children: [
-                      TextSpan(text: "$header: ", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.yellowAccent)), // Başlık Sarı
-                      TextSpan(text: body, style: TextStyle(fontWeight: FontWeight.w500)), // İçerik Beyaz
-                    ]
-                ),
-              )
-                  : Text(
-                line,
-                style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.w500),
-                textAlign: TextAlign.center,
-              ),
+                  ? RichText(text: TextSpan(style: TextStyle(color: Colors.white, fontSize: 18), children: [TextSpan(text: "$header: ", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.yellowAccent)), TextSpan(text: body, style: TextStyle(fontWeight: FontWeight.w500))]))
+                  : Text(line, style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.w500), textAlign: TextAlign.center),
             )
         );
       }
     } else {
-      contentWidgets.add(
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
-          )
-      );
+      contentWidgets.add(Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white)));
     }
 
     return Container(
-      decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 5))]
-      ),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 5))]),
       child: Stack(
         children: [
-          // ORTA KISIM (İçerik Listesi)
           Center(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 60, 20, 50), // Üstten ve alttan boşluk bıraktık (Label ve buton için)
-              child: SingleChildScrollView( // İçerik taşarsa kaydırılsın
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: contentWidgets,
-                ),
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 60, 20, 50),
+              child: SingleChildScrollView(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: contentWidgets)),
             ),
           ),
-
-          // Etiket (Soru/Cevap)
           Positioned(
             top: 20, left: 0, right: 0,
-            child: Center(
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-                child: Text(label, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
-              ),
-            ),
+            child: Center(child: Container(padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)), child: Text(label, style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.5)))),
           ),
-
-          // Favori Kalbi
           Positioned(
             top: 15, right: 15,
             child: IconButton(
@@ -460,17 +336,12 @@ class _StudyScreenState extends State<StudyScreen> {
               },
             ),
           ),
-
-          // Alt Bilgi İkonu
           Positioned(
             bottom: 20, left: 0, right: 0,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(
-                  label.contains("SORU") ? "Cevabı gör" : "Sıradaki",
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                ),
+                Text(label.contains("SORU") ? "Cevabı gör" : "Sıradaki", style: TextStyle(color: Colors.white70, fontSize: 12)),
                 SizedBox(width: 5),
                 Icon(label.contains("SORU") ? Icons.touch_app : Icons.arrow_forward, color: Colors.white70, size: 16)
               ],
